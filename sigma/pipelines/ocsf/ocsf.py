@@ -117,8 +117,8 @@ ocsf_os_type_mapping = {
 # maps to an OCSF class and has a complete field mapping; rules for any other service of such a
 # product are rejected, because they would be converted with the product's own field names and
 # without a condition on the event class.
-# Field mappings start from the OCSF examples for Zeek dns.log (written for OCSF 1.3.0):
-# https://github.com/ocsf/examples/tree/main/mappings/markdown/Zeek
+# Field mappings start from the OCSF examples for Zeek dns.log and http.log (written for OCSF
+# 1.3.0): https://github.com/ocsf/examples/tree/main/mappings/markdown/Zeek
 # and were checked against OCSF 1.10.0. Where a target moved, both names are mapped.
 ocsf_service_logsource_mapping = {
     "zeek": {
@@ -167,6 +167,40 @@ ocsf_service_logsource_mapping = {
             # Zeek fields without an OCSF field, with the reason
             "unsupported": {
                 "Z": "DNS Activity flag_ids has no value for the reserved Z bits",
+            },
+        },
+        "http": {
+            "conditions": {"class_name": "HTTP Activity"},
+            "fields": {
+                "uid": ["connection_info.uid", "metadata.uid"],
+                "id.orig_h": "src_endpoint.ip",
+                "id.orig_p": "src_endpoint.port",
+                "id.resp_h": "dst_endpoint.ip",
+                "id.resp_p": "dst_endpoint.port",
+                "method": "http_request.http_method",
+                "host": "http_request.url.hostname",
+                # Zeek's uri is the request target, path and query. The OCSF examples put all of
+                # it in url.path; translators that build the full URL put it in url_string.
+                "uri": ["http_request.url.path", "http_request.url.url_string"],
+                "referrer": "http_request.referrer",
+                "version": "http_request.version",
+                "user_agent": "http_request.user_agent",
+                # Zeek counts body bytes. OCSF 1.10.0 has body_length for that; the OCSF
+                # examples use length, which OCSF defines as the whole request or response.
+                "request_body_len": ["http_request.body_length", "http_request.length"],
+                "response_body_len": ["http_response.body_length", "http_response.length"],
+                "status_code": "http_response.code",
+                "status_msg": "http_response.status",
+                # Zeek identifies the files a response carried by content, not by the
+                # Content-Type header, so they map to the HTTP Activity file rather than to
+                # http_response.content_type. A response can carry several files; OCSF has one.
+                "resp_fuids": "file.uid",
+                "resp_filenames": "file.name",
+                "resp_mime_types": "file.mime_type",
+            },
+            "enums": {},
+            "unsupported": {
+                "proxied": "Zeek logs whole proxy header lines, OCSF x_forwarded_for holds IPs",
             },
         },
     },

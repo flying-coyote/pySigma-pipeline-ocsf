@@ -557,7 +557,7 @@ def test_ocsf_zeek_dns_unmapped_field_fails(backend):
         backend.convert(rule)
 
 
-@pytest.mark.parametrize("service", ["conn", "http", "smb_files", "x509"])
+@pytest.mark.parametrize("service", ["conn", "ssl", "smb_files", "x509"])
 def test_ocsf_zeek_unsupported_service(backend, service):
     rule = SigmaCollection.from_yaml(f"""
         title: Zeek Unsupported Service Test
@@ -571,4 +571,77 @@ def test_ocsf_zeek_unsupported_service(backend, service):
             condition: sel
     """)
     with pytest.raises(SigmaTransformationError, match="service"):
+        backend.convert(rule)
+
+
+def test_ocsf_zeek_http(backend):
+    rule = SigmaCollection.from_yaml("""
+        title: Zeek HTTP Test
+        status: test
+        logsource:
+            product: zeek
+            service: http
+        detection:
+            sel:
+                method: PUT
+                user_agent|contains: WebDAV
+                host|endswith: .top
+                status_code: 201
+            filter:
+                id.resp_h|cidr: 10.0.0.0/8
+            condition: sel and not filter
+    """)
+    assert backend.convert(rule) == [
+        'class_name="HTTP Activity" and http_request.http_method="PUT" and http_request.user_agent contains "WebDAV" and http_request.url.hostname endswith ".top" and http_response.code=201 and not cidrmatch(\'dst_endpoint.ip\', "10.0.0.0/8")'
+    ]
+
+
+def test_ocsf_zeek_http_uri_and_files(backend):
+    rule = SigmaCollection.from_yaml("""
+        title: Zeek HTTP URI Test
+        status: test
+        logsource:
+            product: zeek
+            service: http
+        detection:
+            sel:
+                uri|endswith: .exe
+                resp_mime_types|contains: dosexec
+                response_body_len: 1024
+            condition: sel
+    """)
+    assert backend.convert(rule) == [
+        'class_name="HTTP Activity" and (http_request.url.path endswith ".exe" or http_request.url.url_string endswith ".exe") and file.mime_type contains "dosexec" and (http_response.body_length=1024 or http_response.length=1024)'
+    ]
+
+
+def test_ocsf_zeek_http_proxied_fails(backend):
+    rule = SigmaCollection.from_yaml("""
+        title: Zeek HTTP Proxied Test
+        status: test
+        logsource:
+            product: zeek
+            service: http
+        detection:
+            sel:
+                proxied|contains: X-FORWARDED-FOR
+            condition: sel
+    """)
+    with pytest.raises(SigmaTransformationError, match="proxy header"):
+        backend.convert(rule)
+
+
+def test_ocsf_zeek_http_proxy_field_names_fail(backend):
+    rule = SigmaCollection.from_yaml("""
+        title: Zeek HTTP Proxy Field Names Test
+        status: test
+        logsource:
+            product: zeek
+            service: http
+        detection:
+            sel:
+                c-useragent|contains: WebDAV
+            condition: sel
+    """)
+    with pytest.raises(SigmaTransformationError, match="isn't mapped"):
         backend.convert(rule)

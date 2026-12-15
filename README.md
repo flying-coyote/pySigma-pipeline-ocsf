@@ -38,7 +38,8 @@ Rules for the products `windows`, `linux` and `macos` only match events of this 
 condition on `device.os.type_id` (100, 200 or 300).
 
 Rules for the product `zeek` select events by service instead of category. The service `dns` is mapped to DNS
-Activity, with Zeek's dns.log field names converted to OCSF names. Rules for other Zeek services can't be converted.
+Activity and the service `http` to HTTP Activity, with Zeek's dns.log and http.log field names converted to OCSF
+names. Rules for other Zeek services can't be converted.
 
 This pipeline is currently maintained by:
 
